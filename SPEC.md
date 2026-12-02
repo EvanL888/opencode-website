@@ -36,7 +36,18 @@ The aim is to make progress visible and a little fun.
 8. **Remove and clear.** "Pull it up" removes one task. "Clear all blooms" removes
    every finished task.
 9. **Theme.** A day/night switch changes the whole page, including the sun and moon.
-10. **Saving.** Tasks and the theme are saved in the browser's `localStorage` only.
+10. **Saving.** Tasks, the theme and the streak are saved in the browser's
+    `localStorage` only.
+11. **Daily streak.** Moving a plant forward to sprout or bloom counts as watering the
+    garden for that day. Watering on consecutive days raises the streak, the first
+    watering after a missed day starts a new streak at 1, and the best streak is kept.
+    Planting a task, or pressing "Back to seed", does not count. Streaks of 3, 7, 14
+    and 30 days show a rank (Sprouting streak, Green thumb, Master gardener, Garden
+    legend). The streak shows as a badge with a status sentence.
+12. **Small animations.** Water drops fall on a plant when it is watered, a petal burst
+    plays when it blooms, plants sway gently, the streak badge pops when it grows, and
+    a butterfly (day) or firefly (night) appears for every two blooms, up to three.
+    All of them are turned off when `prefers-reduced-motion` is set.
 
 ## Data model
 
@@ -50,8 +61,9 @@ Each task is stored as an object:
 | `due` | string | `YYYY-MM-DD`, or an empty string for no date |
 | `stage` | 0, 1 or 2 | Seed, sprout or bloom |
 
-Storage keys: `seedlings.tasks.v2` (the task array) and `seedlings.theme` (`day` or
-`night`).
+Storage keys: `seedlings.tasks.v2` (the task array), `seedlings.theme` (`day` or
+`night`) and `seedlings.streak` (`{last, count, best}`, where `last` is the local date,
+`YYYY-MM-DD`, of the most recent watering).
 
 ## Technical requirements
 
@@ -89,6 +101,12 @@ Storage keys: `seedlings.tasks.v2` (the task array) and `seedlings.theme` (`day`
 8. The whole flow works with the keyboard alone, with a visible focus outline.
 9. At 375px wide the page has no horizontal scrolling.
 10. There are no errors in the browser console.
+11. Watering a plant on a new day raises the streak by one if yesterday was also a
+    watering day, and otherwise sets it to 1. A second watering the same day changes
+    nothing. A streak whose last watering was two or more days ago shows 0 and the
+    best streak.
+12. Planting a task and pressing "Back to seed" do not change the streak.
+13. With reduced motion on, no drops, bursts, sway or butterflies appear.
 
 ## Repository contents
 

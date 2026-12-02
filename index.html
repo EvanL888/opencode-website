@@ -30,8 +30,16 @@
         <div class="hills" aria-hidden="true"></div>
         <div class="plants" id="plants" aria-hidden="true"></div>
         <div class="soil" aria-hidden="true"></div>
+        <div class="fx" id="fx" aria-hidden="true"></div>
       </div>
       <div class="plot-info">
+        <div class="streak">
+          <span class="streak-badge" id="streak-badge" aria-hidden="true">0</span>
+          <div>
+            <p class="streak-title">Watering streak <span id="streak-rank" class="stamp rank" hidden></span></p>
+            <p id="streak-text" class="streak-text" role="status"></p>
+          </div>
+        </div>
         <p id="plot-summary" class="summary" role="status"></p>
         <div class="meter" aria-hidden="true"><span id="meter-fill"></span></div>
         <ul class="legend" aria-label="Plant stages">

@@ -3,6 +3,7 @@
 
   var STORE = 'seedlings.tasks.v2';
   var THEME = 'seedlings.theme';
+  var STREAK = 'seedlings.streak';
   var NS = 'http://www.w3.org/2000/svg';
 
   var STAGES = ['seed', 'sprout', 'bloom'];
@@ -12,9 +13,20 @@
   var PETALS = { quick: 8, steady: 5, deep: 6 };
   var ACTIONS = ['Water it', 'Help it bloom', 'Back to seed'];
 
+  var RANKS = [
+    { days: 30, name: 'Garden legend' },
+    { days: 14, name: 'Master gardener' },
+    { days: 7, name: 'Green thumb' },
+    { days: 3, name: 'Sprouting streak' }
+  ];
+
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   var tasks = load();
+  var streak = loadStreak();
   var filter = 'all';
   var lastGrown = null;
+  var critterCount = -1;
 
   var $ = function (id) { return document.getElementById(id); };
   var form = $('plant-form');
@@ -28,6 +40,11 @@
   var meter = $('meter-fill');
   var themeBtn = $('theme-toggle');
   var themeLabel = $('theme-label');
+  var garden = $('garden');
+  var fx = $('fx');
+  var streakBadge = $('streak-badge');
+  var streakText = $('streak-text');
+  var streakRank = $('streak-rank');
   var filterBtns = document.querySelectorAll('[data-filter]');
 
   /* ---------- storage ---------- */
@@ -43,6 +60,21 @@
 
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(tasks)); } catch (e) { /* storage unavailable */ }
+  }
+
+  function loadStreak() {
+    var blank = { last: '', count: 0, best: 0 };
+    try {
+      var s = JSON.parse(localStorage.getItem(STREAK));
+      if (s && typeof s.count === 'number' && typeof s.last === 'string') {
+        return { last: s.last, count: s.count, best: Math.max(s.best || 0, s.count) };
+      }
+    } catch (e) { /* ignore */ }
+    return blank;
+  }
+
+  function saveStreak() {
+    try { localStorage.setItem(STREAK, JSON.stringify(streak)); } catch (e) { /* ignore */ }
   }
 
   /* ---------- SVG plants ---------- */
@@ -123,6 +155,16 @@
     var d = new Date();
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 10);
+  }
+
+  function isoOf(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function dayBefore(iso) {
+    var p = iso.split('-');
+    return isoOf(new Date(+p[0], +p[1] - 1, +p[2] - 1));
   }
 
   function prettyDate(iso) {
@@ -220,6 +262,7 @@
 
     var counts = [0, 0, 0];
     tasks.forEach(function (t) { counts[t.stage]++; });
+    renderCritters(counts[2]);
     var total = tasks.length;
     var score = total ? (counts[1] * 0.5 + counts[2]) / total : 0;
     meter.style.width = Math.round(score * 100) + '%';
@@ -234,15 +277,149 @@
     }
   }
 
+  /* ---------- streak ---------- */
+
+  // Counts today toward the streak. Only moving a plant forward counts.
+  function markWatered() {
+    var today = todayISO();
+    if (streak.last === today) return false;
+    streak.count = streak.last === dayBefore(today) ? streak.count + 1 : 1;
+    streak.last = today;
+    streak.best = Math.max(streak.best, streak.count);
+    saveStreak();
+    return true;
+  }
+
+  // A streak that missed yesterday has ended, even though the old count is stored.
+  function activeStreak() {
+    var today = todayISO();
+    return streak.last === today || streak.last === dayBefore(today) ? streak.count : 0;
+  }
+
+  function renderStreak(popped) {
+    var count = activeStreak();
+    var wateredToday = streak.last === todayISO();
+
+    streakBadge.textContent = count;
+    streakBadge.classList.toggle('lit', wateredToday);
+    if (popped && !reduceMotion) {
+      streakBadge.classList.remove('pop');
+      void streakBadge.offsetWidth; // restart the animation
+      streakBadge.classList.add('pop');
+    }
+
+    var rank = null;
+    for (var i = 0; i < RANKS.length; i++) {
+      if (count >= RANKS[i].days) { rank = RANKS[i]; break; }
+    }
+    streakRank.hidden = !rank;
+    streakRank.textContent = rank ? rank.name : '';
+
+    var msg;
+    if (count && wateredToday) {
+      msg = plural(count, 'day') + ' in a row. Your garden is watered for today.';
+    } else if (count) {
+      msg = plural(count, 'day') + ' in a row. Water a plant today to keep it going.';
+    } else if (streak.best) {
+      msg = 'The streak ended. Your best was ' + plural(streak.best, 'day') + '. Water a plant to start again.';
+    } else {
+      msg = 'Water a plant to start your streak.';
+    }
+    if (count && streak.best > count) msg += ' Best: ' + plural(streak.best, 'day') + '.';
+    streakText.textContent = msg;
+  }
+
+  /* ---------- small animations ---------- */
+
+  function bit(cls, x, y, dx, dy, delay, color) {
+    var s = el('span', 'fx-bit ' + cls);
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.setProperty('--dx', dx + 'px');
+    s.style.setProperty('--dy', dy + 'px');
+    if (delay) s.style.animationDelay = delay + 'ms';
+    if (color) s.style.background = color;
+    s.addEventListener('animationend', function () { s.remove(); });
+    fx.appendChild(s);
+  }
+
+  // Where one garden plant sits, in pixels inside the garden box.
+  function plantBox(index) {
+    var p = plants.children[index];
+    if (!p) return null;
+    var g = garden.getBoundingClientRect();
+    var r = p.getBoundingClientRect();
+    return { x: r.left - g.left + r.width / 2, top: r.top - g.top, height: r.height };
+  }
+
+  function waterFx(index) {
+    var box = plantBox(index);
+    if (reduceMotion || !box) return;
+    for (var i = 0; i < 7; i++) {
+      bit('drop', box.x + (i - 3) * 7, box.top - 24, 0, 46 + (i % 3) * 8, i * 55);
+    }
+  }
+
+  function bloomFx(index, energy) {
+    var box = plantBox(index);
+    if (reduceMotion || !box) return;
+    var y = box.top + box.height * ((116 - STEM_HEIGHT[energy]) / 120);
+    var n = 12;
+    for (var i = 0; i < n; i++) {
+      var a = (Math.PI * 2 * i) / n;
+      var far = i % 2 ? 46 : 32;
+      bit(i % 2 ? 'petal' : 'spark', box.x, y, Math.cos(a) * far, Math.sin(a) * far - 8, 180, i % 2 ? COLORS[energy] : null);
+    }
+  }
+
+  function butterfly() {
+    var s = svg('svg', { viewBox: '0 0 28 22', focusable: 'false', 'aria-hidden': 'true' });
+    svg('ellipse', { 'class': 'wing wing-l', cx: 8, cy: 9, rx: 7, ry: 8, fill: 'var(--poppy)', stroke: 'var(--ink)', 'stroke-width': 1.2 }, s);
+    svg('ellipse', { 'class': 'wing wing-r', cx: 20, cy: 9, rx: 7, ry: 8, fill: 'var(--foxglove)', stroke: 'var(--ink)', 'stroke-width': 1.2 }, s);
+    svg('ellipse', { cx: 14, cy: 11, rx: 1.8, ry: 7, fill: 'var(--ink)' }, s);
+    return s;
+  }
+
+  // One butterfly (day) and one firefly (night) for every few blooms, up to three.
+  function renderCritters(blooms) {
+    var want = reduceMotion ? 0 : Math.min(3, Math.ceil(blooms / 2));
+    if (want === critterCount) return;
+    critterCount = want;
+    fx.querySelectorAll('.critter').forEach(function (c) { c.remove(); });
+    for (var i = 0; i < want; i++) {
+      var b = el('span', 'critter butterfly');
+      b.style.animationDelay = (-i * 6.5) + 's';
+      b.style.marginTop = (i * 14) + 'px';
+      b.appendChild(butterfly());
+      fx.appendChild(b);
+
+      var f = el('span', 'critter firefly');
+      f.style.animationDelay = (-i * 4) + 's, ' + (-i * 1.1) + 's';
+      f.style.marginTop = (i * 22) + 'px';
+      fx.appendChild(f);
+    }
+  }
+
   /* ---------- actions ---------- */
 
   function advance(id) {
-    tasks.forEach(function (t) {
-      if (t.id === id) t.stage = (t.stage + 1) % 3;
+    var index = -1, grew = false, task = null;
+    tasks.forEach(function (t, i) {
+      if (t.id !== id) return;
+      index = i;
+      t.stage = (t.stage + 1) % 3;
+      task = t;
+      grew = t.stage > 0; // sending a bloom back to a seed is not watering
     });
     lastGrown = id;
+    var popped = grew && markWatered();
     save();
     render();
+    renderStreak(popped);
+    if (grew && task) {
+      waterFx(index);
+      if (task.stage === 2) bloomFx(index, task.energy);
+    }
     var row = list.querySelector('[data-id="' + id + '"] .water');
     if (row) row.focus();
   }
@@ -322,4 +499,5 @@
   $('legend-bloom').appendChild(drawPlant(2, 'steady'));
 
   render();
+  renderStreak(false);
 })();

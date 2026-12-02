@@ -222,6 +222,109 @@ button {
   border-top: 3px solid var(--ink);
 }
 
+/* gentle sway for every plant */
+.plant svg { transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite; }
+.plant:nth-child(2n) svg { animation-delay: -1.7s; }
+.plant:nth-child(3n) svg { animation-delay: -3.1s; }
+@keyframes sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+
+/* effects layer: water drops, petal bursts, butterflies, fireflies */
+.fx {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fx-bit { position: absolute; opacity: 0; }
+.fx-bit.drop {
+  width: .4rem; height: .65rem; margin: -.3rem 0 0 -.2rem;
+  background: #4aa8d8;
+  border: 1px solid var(--ink);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  animation: fall .7s ease-in forwards;
+}
+.fx-bit.petal {
+  width: .75rem; height: .45rem; margin: -.22rem 0 0 -.37rem;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  animation: burst .9s ease-out forwards;
+}
+.fx-bit.spark {
+  width: .4rem; height: .4rem; margin: -.2rem 0 0 -.2rem;
+  background: var(--orb);
+  border: 1px solid var(--ink);
+  transform: rotate(45deg);
+  animation: burst .9s ease-out forwards;
+}
+@keyframes fall {
+  0% { opacity: 0; transform: translateY(0); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--dy)); }
+}
+@keyframes burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(.3) rotate(0deg); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(200deg); }
+}
+
+.critter { position: absolute; left: -10%; top: 30%; }
+.butterfly { width: 1.9rem; animation: drift 19s linear infinite; }
+.butterfly svg { display: block; width: 100%; height: auto; animation: bob 1.4s ease-in-out infinite; }
+.wing { transform-box: fill-box; animation: flap .35s ease-in-out infinite alternate; }
+.wing-l { transform-origin: 100% 50%; }
+.wing-r { transform-origin: 0% 50%; }
+.firefly {
+  display: none;
+  width: .5rem; height: .5rem;
+  border-radius: 50%;
+  background: #fff3a0;
+  box-shadow: 0 0 .6rem .2rem rgba(255, 243, 160, .7);
+  animation: drift 14s linear infinite, glow 2.2s ease-in-out infinite;
+}
+:root[data-theme="night"] .firefly { display: block; }
+:root[data-theme="night"] .butterfly { display: none; }
+@keyframes drift {
+  0% { left: -10%; top: 34%; }
+  20% { left: 20%; top: 20%; }
+  45% { left: 45%; top: 40%; }
+  70% { left: 72%; top: 24%; }
+  100% { left: 110%; top: 36%; }
+}
+@keyframes flap { from { transform: scaleX(1); } to { transform: scaleX(.25); } }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@keyframes glow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* daily streak */
+.streak { display: flex; align-items: center; gap: .9rem; }
+.streak-badge {
+  flex: none;
+  display: grid; place-items: center;
+  width: 3.4rem; height: 3.4rem;
+  background: var(--paper-2);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 700 1.5rem/1 var(--serif);
+}
+.streak-badge.lit { background: var(--accent); color: var(--accent-ink); }
+.streak-badge.pop { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.4) rotate(-8deg); }
+  100% { transform: scale(1); }
+}
+.streak-title {
+  margin: 0;
+  font: .75rem/1.4 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.streak-text { margin: .1rem 0 0; }
+.stamp.rank { margin-left: .4rem; color: var(--accent); letter-spacing: .06em; }
+
 .plot-info {
   display: grid;
   gap: .6rem 1.5rem;
@@ -469,6 +572,7 @@ input::placeholder { color: var(--muted); opacity: .8; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plant.grew { animation: none; }
+  .plant.grew, .plant svg, .streak-badge.pop { animation: none; }
   #meter-fill, .primary { transition: none; }
+  .fx { display: none; }
 }
